@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game Launcher</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background-color: #000000;
+            color: #ffee00;
+            font-family: Verdana, Geneva, Tahoma, sans-serif;
+            padding: 40px 20px;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 40px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+        }
+        .games-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 30px;
+            margin-bottom: 40px;
+        }
+        .game-card {
+            background-color: #1a1a1a;
+            border: 2px solid #ffee00;
+            border-radius: 8px;
+            padding: 25px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 12px rgba(255, 238, 0, 0.1);
+        }
+        .game-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 20px rgba(255, 238, 0, 0.2);
+            border-color: #fff100;
+        }
+        .game-card h2 {
+            color: #ffee00;
+            margin-bottom: 10px;
+            font-size: 1.5em;
+        }
+        .game-card p {
+            color: #cccccc;
+            line-height: 1.6;
+            margin-bottom: 15px;
+            font-size: 0.95em;
+        }
+        .tech {
+            color: #28BBDC;
+            font-size: 0.85em;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+        .launch-btn {
+            background-color: #28BBDC;
+            color: #000;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1em;
+            transition: all 0.3s ease;
+            width: 100%;
+        }
+        .launch-btn:hover {
+            background-color: #fff100;
+            transform: scale(1.02);
+        }
+        .launch-btn:active {
+            transform: scale(0.98);
+        }
+        .launch-btn:disabled {
+            background-color: #666;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+        .status-message {
+            text-align: center;
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 5px;
+            display: none;
+            font-weight: bold;
+        }
+        .status-message.success {
+            background-color: #2a5a2a;
+            color: #90EE90;
+            display: block;
+        }
+        .status-message.error {
+            background-color: #5a2a2a;
+            color: #FF6B6B;
+            display: block;
+            text-align: left;
+            white-space: pre-wrap;
+            font-family: monospace;
+            font-size: 0.85em;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .back-link {
+            text-align: center;
+            margin-top: 40px;
+        }
+        .back-link a {
+            color: #28BBDC;
+            text-decoration: none;
+            font-weight: bold;
+            transition: color 0.3s ease;
+        }
+        .back-link a:hover {
+            color: #fff100;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎮 Game Launcher</h1>
+        
+        <div id="statusMessage" class="status-message"></div>
+        
+        <div class="games-grid" id="gamesContainer">
+            <!-- Games will be loaded here -->
+            <p style="text-align: center; color: #999;">Loading games...</p>
+        </div>
+
+        <div class="back-link">
+            <a href="/Home.html">← Back to Home</a>
+        </div>
+    </div>
+
+    <script>
+        // Load games from Flask API
+        async function loadGames() {
+            try {
+                const response = await fetch('/games');
+                if (!response.ok) throw new Error('Failed to load games');
+                const games = await response.json();
+                displayGames(games);
+            } catch (error) {
+                console.error('Error loading games:', error);
+                showStatus('Error loading games: ' + error.message, 'error');
+                document.getElementById('gamesContainer').innerHTML = 
+                    '<p style="color: #FF6B6B;">Failed to load games. Check console.</p>';
+            }
+        }
+
+        function displayGames(games) {
+            const container = document.getElementById('gamesContainer');
+            container.innerHTML = '';
+
+            games.forEach(game => {
+                const card = document.createElement('div');
+                card.className = 'game-card';
+                card.innerHTML = `
+                    <h2>${game.name}</h2>
+                    <p>${game.description}</p>
+                    <div class="tech">📚 ${game.tech}</div>
+                    <button class="launch-btn" onclick="launchGame('${game.id}', this)">
+                        🚀 Launch
+                    </button>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        async function launchGame(gameId, button) {
+            button.disabled = true;
+            button.textContent = '⏳ Starting...';
+            
+            try {
+                const response = await fetch(`/play/${gameId}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    showStatus(`✓ ${data.message}`, 'success');
+                    button.textContent = '🚀 Launch';
+                } else {
+                    showStatus(`✗ Error:\n${data.error || data.message}`, 'error');
+                    button.textContent = '🚀 Launch';
+                }
+            } catch (error) {
+                console.error('Error launching game:', error);
+                showStatus(`✗ Network Error:\n${error.message}\n\nMake sure the Flask server is running (python app.py)`, 'error');
+                button.textContent = '🚀 Launch';
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        function showStatus(message, type) {
+            const statusDiv = document.getElementById('statusMessage');
+            statusDiv.textContent = message;
+            statusDiv.className = `status-message ${type}`;
+            
+            // Auto-hide after 4 seconds
+            setTimeout(() => {
+                statusDiv.className = 'status-message';
+            }, 4000);
+        }
+
+        // Load games when page loads
+        window.addEventListener('load', loadGames);
+    </script>
+</body>
+</html>
+
